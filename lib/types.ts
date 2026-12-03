@@ -82,6 +82,7 @@ export interface Profile {
   is_admin: boolean
   email?: string | null
   created_at?: string
+  dimostrativo?: boolean   // account finto di riempimento: fuori dalle statistiche dell'admin
 }
 
 export interface ActivitySummary {
