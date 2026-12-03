@@ -83,7 +83,7 @@ export default function AdminUserSearch({ schedine, profiles, pronostici, classi
               >
                 <span className="text-[var(--muted)] text-xs w-4 shrink-0">{isOpen ? '▾' : '▸'}</span>
                 <div className="flex-1 min-w-0">
-                  <div className="font-semibold truncate">{p.username}{p.full_name ? <span className="text-[var(--muted)] font-normal text-sm ml-2">{p.full_name}</span> : null}</div>
+                  <div className="font-semibold truncate">{p.username}{p.full_name ? <span className="text-[var(--muted)] font-normal text-sm ml-2">{p.full_name}</span> : null}{p.dimostrativo ? <span className="ml-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--gold)] border border-[var(--gold)]/40 rounded px-1.5 py-0.5 align-middle">dimostrativo</span> : null}</div>
                   {p.email && <div className="text-xs text-[var(--muted)] truncate">{p.email}</div>}
                 </div>
                 <span className="text-xs text-[var(--muted)] shrink-0">{n} sched.</span>

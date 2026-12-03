@@ -45,6 +45,15 @@ export default async function AdminPage() {
     profiles = profiles.map(p => ({ ...p, email: emailById.get(p.id) ?? null }))
   }
 
+  // Account dimostrativi (profiles.dimostrativo, dopo la migrazione): giocano e compaiono in
+  // classifica, ma restano fuori da tutti i numeri di questa pagina. Si vedono solo nella ricerca.
+  const { data: demoRows } = await supabase.from('profiles').select('id').eq('dimostrativo', true)
+  const demoIds = new Set((demoRows as { id: string }[] | null)?.map(d => d.id) ?? [])
+  const profiliVeri = ((profiles as Profile[] | null) ?? []).filter(p => !demoIds.has(p.id))
+  const pronosticiVeri = ((pronostici as Pronostico[] | null) ?? []).filter(p => !demoIds.has(p.user_id))
+  const classificaVera = ((classifica as ClassificaRow[] | null) ?? []).filter(r => !demoIds.has(r.user_id))
+  const profiliConSegno = ((profiles as Profile[] | null) ?? []).map(p => demoIds.has(p.id) ? { ...p, dimostrativo: true } : p)
+
   // Attività + tempi (esistono solo dopo le migrazioni): se assenti, restano vuoti
   const { data: activity } = await supabase.from('user_activity_summary').select('*')
   const { data: timing } = await supabase.from('timing_summary').select('*')
@@ -95,10 +104,17 @@ export default async function AdminPage() {
         </div>
       </details>
 
+      {demoIds.size > 0 && (
+        <p className="text-sm text-[var(--muted)] glass rounded-xl px-4 py-3">
+          <strong className="text-[var(--ink)]">{demoIds.size} account dimostrativi</strong> giocano e compaiono in classifica, ma non sono persone vere:
+          sono esclusi da tutti i numeri qui sotto (iscritti, pronostici, tendenze, crescita). Li trovi nella ricerca giocatore, con l&apos;etichetta «dimostrativo».
+        </p>
+      )}
+
       {/* UTENTI — chi si è registrato, dati e permanenza */}
       <AdminUsers
-        profiles={(profiles as Profile[]) ?? []}
-        pronostici={(pronostici as Pronostico[]) ?? []}
+        profiles={profiliVeri}
+        pronostici={pronosticiVeri}
         activity={(activity as ActivitySummary[]) ?? []}
         schedine={schedine ?? []}
       />
@@ -112,22 +128,22 @@ export default async function AdminPage() {
       {/* DATI & ANALISI — in primo piano */}
       <AdminAggregates
         schedine={schedine ?? []}
-        profiles={(profiles as Profile[]) ?? []}
-        pronostici={(pronostici as Pronostico[]) ?? []}
+        profiles={profiliVeri}
+        pronostici={pronosticiVeri}
         risultatiMap={Object.fromEntries(risultatiMap)}
-        classifica={(classifica as ClassificaRow[]) ?? []}
+        classifica={classificaVera}
       />
 
       {/* CRESCITA — registrazioni e ritorni */}
       <AdminSignups
-        profiles={(profiles as Profile[]) ?? []}
+        profiles={profiliVeri}
         activity={(activity as ActivitySummary[]) ?? []}
       />
 
       {/* PREMI & GAMIFICATION */}
       <AdminGamification
-        profiles={(profiles as Profile[]) ?? []}
-        classifica={(classifica as ClassificaRow[]) ?? []}
+        profiles={profiliVeri}
+        classifica={classificaVera}
         activity={(activity as ActivitySummary[]) ?? []}
       />
 
@@ -135,19 +151,19 @@ export default async function AdminPage() {
       <AdminPredictions
         schedine={schedine ?? []}
         risultatiMap={Object.fromEntries(risultatiMap)}
-        classifica={(classifica as ClassificaRow[]) ?? []}
+        classifica={classificaVera}
       />
 
       <AdminStats
         schedine={schedine ?? []}
-        profiles={(profiles as Profile[]) ?? []}
-        pronostici={(pronostici as Pronostico[]) ?? []}
+        profiles={profiliVeri}
+        pronostici={pronosticiVeri}
       />
 
       {/* RICERCA GIOCATORE — apri le scommesse di un singolo utente */}
       <AdminUserSearch
         schedine={schedine ?? []}
-        profiles={(profiles as Profile[]) ?? []}
+        profiles={profiliConSegno}
         pronostici={(pronostici as Pronostico[]) ?? []}
         classifica={(classifica as ClassificaRow[]) ?? []}
       />
