@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { useEffect, useState } from 'react'
-import { IconBall, IconTicket, IconTrophy, IconUser } from '@/components/Icons'
+import { IconBall, IconTicket, IconTrophy, IconChart, IconUser } from '@/components/Icons'
 import { CambiaLingua, useLingua, useTx } from '@/components/Lingua'
 
 // Si gioca coi pollici: quattro sezioni in una barra in basso, sempre, anche
@@ -14,6 +14,7 @@ const TABS = [
   { href: '/', label: { it: 'Oggi', en: 'Today' }, Icon: IconBall, exact: true },
   { href: '/schedine', label: { it: 'Schedine', en: 'Tickets' }, Icon: IconTicket },
   { href: '/classifica', label: { it: 'Classifica', en: 'Standings' }, Icon: IconTrophy },
+  { href: '/dati', label: { it: 'Dati', en: 'Stats' }, Icon: IconChart },
   { href: '/profilo', label: { it: 'Profilo', en: 'Profile' }, Icon: IconUser },
 ]
 
@@ -108,7 +109,7 @@ export default function Navbar({ wide = false }: { wide?: boolean }) {
 
       {user && !inForm && !wide && (
         <nav className="fixed bottom-0 inset-x-0 z-50 border-t border-[var(--line)] bg-[var(--bg-deep)] pb-[env(safe-area-inset-bottom)]">
-          <div className="grid grid-cols-4 max-w-md mx-auto">
+          <div className="grid grid-cols-5 max-w-md mx-auto">
             {TABS.map(t => {
               const on = active(t.href, t.exact)
               return (

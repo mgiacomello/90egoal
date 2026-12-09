@@ -1,4 +1,4 @@
-import { Risultato, MatchDetail } from '@/lib/types'
+import type { Risultato, MatchDetail } from './types.ts'
 
 export interface GoalBand {
   label: string
@@ -24,6 +24,7 @@ export interface TeamGoalStats {
   team: string
   count: number
   hottest: string | null   // fascia in cui segna più spesso
+  bands: number[]          // gol per fascia di 15' (sei valori, recupero escluso)
   recupero: number         // gol nel recupero
 }
 
@@ -129,8 +130,54 @@ export function computeTeamGoalStats(risultati: Risultato[]): TeamGoalStats[] {
         team,
         count: t.count,
         hottest: t.bands[maxi] > 0 ? BANDS[maxi][2] : null,
+        bands: t.bands,
         recupero: t.recupero,
       }
     })
-    .sort((a, b) => b.count - a.count)
+    .sort((a, b) => b.count - a.count || a.team.localeCompare(b.team))
+}
+
+export const ETICHETTE_FASCE = BANDS.map(b => b[2])
+
+export interface PrimaUltima {
+  team: string
+  prima: number    // giornate in cui ha segnato il primo gol
+  ultima: number   // giornate in cui ha segnato l'ultimo
+}
+
+// Chi segna per prima e per ultima: una giornata sola dà una squadra per parte,
+// più giornate insieme danno la conta. Ordinate per quante volte compaiono.
+export function primaUltima(risultati: Pick<Risultato, 'first_goal_team' | 'last_goal_team'>[]): PrimaUltima[] {
+  const m = new Map<string, PrimaUltima>()
+  const di = (team: string) => m.get(team) ?? m.set(team, { team, prima: 0, ultima: 0 }).get(team)!
+  for (const r of risultati) {
+    if (r.first_goal_team) di(r.first_goal_team).prima++
+    if (r.last_goal_team) di(r.last_goal_team).ultima++
+  }
+  return [...m.values()].sort((a, b) => (b.prima + b.ultima) - (a.prima + a.ultima) || a.team.localeCompare(b.team))
+}
+
+export interface Prestazione {
+  user_id: string
+  username: string
+  totale: number
+  schedina_id: number
+}
+
+// Le migliori prestazioni su una singola schedina: i primi `quanti`, e chi è a pari punti
+// con l'ultimo di loro (tre podi non si negano a nessuno).
+export function migliori<T extends { totale: number; username: string }>(righe: T[], quanti = 3): T[] {
+  const ord = [...righe].sort((a, b) => b.totale - a.totale || a.username.localeCompare(b.username))
+  if (ord.length <= quanti) return ord
+  const soglia = ord[quanti - 1].totale
+  return ord.filter((r, i) => i < quanti || r.totale === soglia).slice(0, quanti + 3)
+}
+
+// Lunedì (ora di Roma) della settimana in cui cade un istante, come "2026-12-07".
+export function lunediDi(iso: string): string {
+  const roma = new Date(new Date(iso).toLocaleString('en-US', { timeZone: 'Europe/Rome' }))
+  const giorno = (roma.getDay() + 6) % 7
+  roma.setDate(roma.getDate() - giorno)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${roma.getFullYear()}-${p(roma.getMonth() + 1)}-${p(roma.getDate())}`
 }
