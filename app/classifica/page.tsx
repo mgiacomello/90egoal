@@ -10,6 +10,13 @@ import { inCorso } from '@/lib/giornata'
 import { txServer } from '@/lib/lingua.server'
 import { localeDi, nomeTorneo } from '@/lib/lingua'
 
+// La serie di una schedina, solo se tutte le partite sono della stessa: una giornata mista
+// (Serie A, B e C insieme) non appartiene a nessuna e si vede solo in "Tutte le serie".
+function serieUnica(partite: Partita[]): string | null {
+  const serie = new Set(partite.map(p => serieDi(p.competizione)))
+  return serie.size === 1 ? [...serie][0] : null
+}
+
 interface SchedinaLite { id: number; nome: string; attiva: boolean; torneo?: string; partite: Partita[]; deadline: string }
 
 export default async function ClassificaPage({ searchParams }: { searchParams: Promise<{ torneo?: string; lega?: string; serie?: string; g?: string }> }) {
@@ -64,7 +71,7 @@ export default async function ClassificaPage({ searchParams }: { searchParams: P
     const finite = d ? d.filter(x => (x.stato ?? 'finita') === 'finita').length : 0
     const conclusa = s.attiva === false || (!!d && s.partite.length > 0 && finite === s.partite.length)
     // "In corso" solo a ridosso delle partite: una giornata vecchia rimasta a metà non lampeggia per sempre.
-    return { id: s.id, nome: s.nome, serie: serieDi(s.partite[0]?.competizione), deadline: s.deadline, conclusa, live: !!d && inCorso(s, nowIso, conclusa) }
+    return { id: s.id, nome: s.nome, serie: serieUnica(s.partite), deadline: s.deadline, conclusa, live: !!d && inCorso(s, nowIso, conclusa) }
   })
   // Provvisoria finché una giornata si sta giocando.
   const provvisoria = giornate.some(g => g.live)
