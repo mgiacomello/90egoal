@@ -8,7 +8,10 @@ export interface Notifica {
   body: string
   url: string
   tag: string
+  icon?: string   // icona diversa da quella dell'app (solo percorsi sotto /icons/)
 }
+
+export const ICONA_GOL_TUO = '/icons/gol-tuo-192.png'
 
 export interface PronosticoPush {
   minuti: number[]
@@ -59,7 +62,11 @@ export function messaggioGol(g: GolPush, p: PronosticoPush | undefined, pref: Pr
       : `🎯 Il tuo ${g.base}' è uscito!`
   const chi = g.scorer ? `${g.scorer.replace(/\s+\d{1,2}$/, '')} (${g.team})` : g.team
   const body = `${partita} · segna ${chi}${preso && g.extra > 0 ? ' · bonus recupero' : ''}`
-  return { title, body, url: linkGol(g, preso), tag: `gol-${g.schedinaId}-${g.home}-${g.min}-${g.team}` }
+  return {
+    title, body, url: linkGol(g, preso), tag: `gol-${g.schedinaId}-${g.home}-${g.min}-${g.team}`,
+    // Il gol che ti dà punti arriva con la tessera arancio: si riconosce prima ancora di leggere.
+    ...(preso ? { icon: ICONA_GOL_TUO } : {}),
+  }
 }
 
 export interface RigaPunti {

@@ -7,6 +7,7 @@ import ActivityTracker from '@/components/ActivityTracker'
 import GolPopup from '@/components/GolPopup'
 import PrivacyAvviso from '@/components/PrivacyAvviso'
 import RisultatiAuto from '@/components/RisultatiAuto'
+import ScadenzaBanner from '@/components/ScadenzaBanner'
 import { CambiaLingua, useTx } from '@/components/Lingua'
 
 /**
@@ -37,6 +38,8 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
       {pathname !== '/privacy' && !pathname?.startsWith('/auth') && <PrivacyAvviso />}
       {/* Il popup del gol legge l'indirizzo: Suspense perché useSearchParams non blocchi la pagina. */}
       <Suspense fallback={null}><GolPopup /></Suspense>
+      {/* La prossima schedina ancora da giocare, ricordata su tutte le pagine che non la mostrano già. */}
+      <ScadenzaBanner />
       {/* La navigazione sta in basso: lo spazio sotto evita che copra il contenuto. */}
       <main className={`${wide ? 'max-w-5xl px-4 sm:px-6 py-6' : 'max-w-md px-4 py-5'} mx-auto w-full flex-1`}>{children}</main>
       <footer className={`mt-12 ${wide ? 'sm:pb-0' : ''} pb-[calc(4.5rem+env(safe-area-inset-bottom))]`}>
