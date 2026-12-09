@@ -7,7 +7,7 @@ import { parseMarcatore, magliaDi } from '../lib/kits.ts'
 import { suPiuGiorni, quandoPartita, fineStimataIso, inCorso, delMomento } from '../lib/giornata.ts'
 import { privacyDaAccettare, PRIVACY_VERSIONE } from '../lib/privacy.ts'
 import { conPosizioni, ultimoTurno, classificaGenerale, daMostrare, distacco, etichettaGiornata } from '../lib/classifica.ts'
-import { serieDi, stessaSquadra, abbina, statoDaFeed, eventiDaElenco, golDaIncidenti, golCoerenti, golNuovi, unisciDettagli, type EventoFeed } from '../lib/feed.ts'
+import { competizioneDi, serieDi, stessaSquadra, abbina, statoDaFeed, eventiDaElenco, golDaIncidenti, golCoerenti, golNuovi, unisciDettagli, type EventoFeed } from '../lib/feed.ts'
 import { linguaDa, txDi, localeDi, nomeSchedina, nomeTorneo, giornoBreve, ordinale } from '../lib/lingua.ts'
 import { golPreso, messaggioGol, posizioni, messaggioFinale, type GolPush } from '../lib/push.ts'
 import { computeGoalStats, computeTeamGoalStats, primaUltima, migliori, lunediDi } from '../lib/goalStats.ts'
@@ -294,6 +294,44 @@ check('notifica gol: solo il gol azzeccato ha l\'icona arancio', () => {
   const g = { schedinaId: 1, home: 'Inter', away: 'Milan', score: '1-0', min: "23'", base: 23, extra: 0, team: 'Inter' }
   assert.equal(messaggioGol(g, { minuti: [23], recupero: null }, 'tutti')!.icon, '/icons/gol-tuo-192.png')
   assert.equal(messaggioGol(g, { minuti: [24], recupero: null }, 'tutti')!.icon, undefined)
+})
+
+/* --- coppe europee --- */
+
+check('coppe: la competizione si riconosce dal nome, le serie restano serie', () => {
+  assert.equal(competizioneDi('Champions League'), 'UCL')
+  assert.equal(competizioneDi('UEFA Europa League'), 'UEL')
+  assert.equal(competizioneDi('Conference League'), 'UECL')
+  assert.equal(competizioneDi('Serie B'), 'B')
+  assert.equal(competizioneDi('Coppa Italia'), null)
+  assert.equal(serieDi('Champions League'), null)
+})
+
+check('coppe: i nomi italiani trovano la squadra come la scrive la fonte', () => {
+  assert.ok(stessaSquadra('Bayern Monaco', 'Bayern Munich'))
+  assert.ok(!stessaSquadra('Bayern Monaco', 'AS Monaco'))
+  assert.ok(stessaSquadra('Monaco', 'AS Monaco'))
+  assert.ok(stessaSquadra('Sporting Lisbona', 'Sporting CP'))
+  assert.ok(stessaSquadra('Stella Rossa', 'FK Crvena Zvezda'))
+  assert.ok(stessaSquadra('PSG', 'Paris Saint-Germain'))
+  assert.ok(stessaSquadra('Bodo Glimt', 'Bodoe/Glimt'))
+  assert.ok(stessaSquadra('Bodø/Glimt', 'Bodoe/Glimt'))
+  assert.ok(stessaSquadra('Union Saint-Gilloise', 'Union St.Gilloise'))
+  assert.ok(stessaSquadra('Fenerbahce', 'Fenerbahçe'))
+})
+
+check('coppe: dall\'elenco entrano le tre coppe, non la Youth League né quelle asiatiche', () => {
+  const ev = (Eid: number, a: string, b: string) => ({ Eid, Esd: 20261208210000, Eps: 'FT', Tr1: '1', Tr2: '0', T1: [{ Nm: a }], T2: [{ Nm: b }] })
+  const elenco = eventiDaElenco({ Stages: [
+    { Cnm: 'Champions League', Ccd: 'champions-league', Scd: 'league-stage', Events: [ev(1, 'AS Roma', 'Sporting CP')] },
+    { Cnm: 'UEFA Youth League', Ccd: 'uefa-youth-league', Scd: 'champions-league-path-2024', Events: [ev(2, 'Roma U19', 'Sporting CP U19')] },
+    { Cnm: 'Asia', Ccd: 'asia', Scd: 'afc-champions-league-elite-west', Events: [ev(3, 'Al Ahli', 'Al Nassr')] },
+    { Cnm: 'Conference League', Ccd: 'conference-league', Scd: 'league-stage', Events: [ev(4, 'Getafe', "Inter Club d'Escaldes")] },
+  ] })
+  assert.deepEqual(elenco.map(e => `${e.id}:${e.serie}`), ['1:UCL', '4:UECL'])
+  assert.equal(abbina({ home: 'Roma', away: 'Sporting Lisbona', date: '2026-12-08', competizione: 'Champions League' }, elenco)?.id, '1')
+  // "Inter" in Champions non è l'Inter Club d'Escaldes di Conference: la coppa deve coincidere.
+  assert.equal(abbina({ home: 'Getafe', away: 'Inter', date: '2026-12-08', competizione: 'Champions League' }, elenco), null)
 })
 
 /* --- più schedine insieme, giornate su più giorni --- */
