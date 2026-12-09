@@ -32,7 +32,10 @@ export default function SchedinaCard({ schedina: s, pronostico, risultato, now, 
   const conclusa = giocate === s.partite.length
   const largo = suPiuGiorni(s.partite)
 
-  const stato = live > 0 ? 'live' : conclusa && risultato ? 'finita' : isScaduta ? 'chiusa' : isCompilata ? 'giocata' : 'aperta'
+  // Archiviata senza risultato: una schedina tolta dal gioco (per esempio sostituita da un'altra).
+  // Resta consultabile, ma non si gioca e non dà punti.
+  const archiviata = s.attiva === false && !(conclusa && risultato)
+  const stato = archiviata ? 'archiviata' : live > 0 ? 'live' : conclusa && risultato ? 'finita' : isScaduta ? 'chiusa' : isCompilata ? 'giocata' : 'aperta'
   const quando = deadline.toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Rome' }) + ' · ' + deadline.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' })
 
   return (
@@ -43,6 +46,7 @@ export default function SchedinaCard({ schedina: s, pronostico, risultato, now, 
             {stato === 'live' && <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--ink)] bg-[var(--danger)] px-2 py-0.5 rounded-full"><span className="w-1.5 h-1.5 rounded-full bg-[var(--surface)] animate-pulse-glow" />LIVE</span>}
             {stato === 'giocata' && <span className="text-[10px] font-semibold text-[var(--accent)] border border-[var(--accent)]/40 px-2 py-0.5 rounded-full">{tx('giocata', 'played')}</span>}
             {stato === 'finita' && <span className="text-[10px] font-semibold text-[var(--muted)] border border-[var(--line)] px-2 py-0.5 rounded-full">{tx('finita', 'finished')}</span>}
+            {stato === 'archiviata' && <span className="text-[10px] font-semibold text-[var(--muted)] border border-[var(--line)] px-2 py-0.5 rounded-full">{tx('archiviata', 'archived')}</span>}
             {stato === 'chiusa' && <span className="text-[10px] font-semibold text-[var(--muted)] border border-[var(--line)] px-2 py-0.5 rounded-full">{tx('chiusa', 'closed')}</span>}
             <span className="text-[11px] text-[var(--muted)]">{quando}</span>
           </div>
@@ -52,6 +56,8 @@ export default function SchedinaCard({ schedina: s, pronostico, risultato, now, 
         <div className="shrink-0">
           {stato === 'aperta' ? (
             <Link href={`/schedine/${s.id}`} className="btn-primary px-4 py-2.5 text-sm">{tx('Gioca →', 'Play →')}</Link>
+          ) : stato === 'archiviata' ? (
+            <span className="text-xs text-[var(--muted)]">{tx('non giocata', 'not played')}</span>
           ) : isCompilata && punti != null ? (
             <div className="text-right">
               <div className="font-num font-semibold text-2xl text-[var(--accent-soft)] tabular-nums leading-none">{punti}<span className="text-xs font-normal text-[var(--muted)] ml-0.5">{tx('pt', 'pts')}</span></div>

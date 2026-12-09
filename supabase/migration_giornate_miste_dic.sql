@@ -8,11 +8,12 @@
 --
 -- Esegui UNA VOLTA nel SQL Editor di Supabase. Si può rilanciare senza danni.
 --
--- ⚠️ Le sei schedine sostituite vengono CANCELLATE insieme ai pronostici già inviati
---    su di esse. I pronostici non vanno persi: restano copiati nella tabella
---    public.pronostici_sostituiti. Chi le aveva già giocate deve rigiocare le nuove.
---    Lo script si ferma senza toccare niente se una delle sei ha già un risultato
---    (cioè se è già cominciata).
+-- Non si cancella niente: le sei schedine sostituite vengono solo ARCHIVIATE
+-- (attiva = false). Restano nell'Archivio del sito, in sola lettura, con i pronostici
+-- già inviati; non si possono più giocare e non danno punti. Chi le aveva giocate
+-- deve giocare le nuove.
+-- Lo script si ferma senza toccare niente se una delle sei ha già un risultato
+-- (cioè se è già cominciata).
 -- ============================================================
 
 do $$
@@ -20,37 +21,19 @@ begin
   if exists (
     select 1 from public.risultati r join public.schedine s on s.id = r.schedina_id
     where s.nome in ('Serie A · 15ª giornata', 'Serie B · 17ª giornata', 'Serie C · 18ª giornata',
-                     'Serie A · 16ª giornata', 'Serie B · 18ª giornata', 'Serie C · 19ª giornata')
+               'Serie A · 16ª giornata', 'Serie B · 18ª giornata', 'Serie C · 19ª giornata')
   ) then
     raise exception 'Una delle schedine da sostituire ha già un risultato: non tocco niente.';
   end if;
 end $$;
 
--- 1) Copia di sicurezza dei pronostici già inviati sulle sei schedine.
-create table if not exists public.pronostici_sostituiti (
-  like public.pronostici,
-  schedina_nome text,
-  spostato_il timestamptz default now()
-);
-alter table public.pronostici_sostituiti enable row level security;   -- nessuna policy: dal sito non si legge
-
-insert into public.pronostici_sostituiti
-select pr.*, s.nome, now()
-from public.pronostici pr join public.schedine s on s.id = pr.schedina_id
-where s.nome in ('Serie A · 15ª giornata', 'Serie B · 17ª giornata', 'Serie C · 18ª giornata',
-                 'Serie A · 16ª giornata', 'Serie B · 18ª giornata', 'Serie C · 19ª giornata');
-
--- 2) Via i pronostici e le sei schedine.
-delete from public.pronostici pr using public.schedine s
-where s.id = pr.schedina_id
-  and s.nome in ('Serie A · 15ª giornata', 'Serie B · 17ª giornata', 'Serie C · 18ª giornata',
-                 'Serie A · 16ª giornata', 'Serie B · 18ª giornata', 'Serie C · 19ª giornata');
-
-delete from public.schedine
-where nome in ('Serie A · 15ª giornata', 'Serie B · 17ª giornata', 'Serie C · 18ª giornata',
+-- 1) Le sei schedine per serie passano in archivio.
+update public.schedine set attiva = false
+where attiva is distinct from false
+  and nome in ('Serie A · 15ª giornata', 'Serie B · 17ª giornata', 'Serie C · 18ª giornata',
                'Serie A · 16ª giornata', 'Serie B · 18ª giornata', 'Serie C · 19ª giornata');
 
--- 3) Le quattro giornate miste.
+-- 2) Le quattro giornate miste.
 
 insert into public.schedine (nome, torneo, fase, attiva, deadline, partite)
 select 'Giornata del 12 dicembre', 'Campionati italiani 2026/27', 'campionato', true,
@@ -120,9 +103,9 @@ select 'Giornata del 20 dicembre', 'Campionati italiani 2026/27', 'campionato', 
   ]'::jsonb
 where not exists (select 1 from public.schedine where nome = 'Giornata del 20 dicembre');
 
--- Riepilogo: le schedine di dicembre dopo la sostituzione, e quanti pronostici sono stati messi da parte.
-select s.id, s.nome, s.deadline, jsonb_array_length(s.partite) as partite,
-  (select count(*) from public.pronostici_sostituiti) as pronostici_messi_da_parte
+-- Riepilogo: le schedine di dicembre dopo la sostituzione (attiva = false: in archivio).
+select s.id, s.nome, s.deadline, s.attiva, jsonb_array_length(s.partite) as partite,
+  (select count(*) from public.pronostici pr where pr.schedina_id = s.id) as pronostici
 from public.schedine s
 where s.deadline >= '2026-12-10' and s.deadline < '2026-12-27'
 order by s.deadline;

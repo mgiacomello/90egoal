@@ -20,7 +20,7 @@ export default async function ScedinaPage({ params }: { params: Promise<{ id: st
   if (!schedina) notFound()
 
   const deadline = new Date(schedina.deadline)
-  if (new Date() > deadline) redirect('/schedine')
+  if (new Date() > deadline || schedina.attiva === false) redirect('/schedine')
 
   // Pronostico definitivo: se già inviato, non è più modificabile → torna all'elenco
   const { data: pronostico } = await supabase
