@@ -17,7 +17,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || '',
-      icon: '/icons/icon-192.png',
+      // Il gol azzeccato ha la sua icona; si accettano solo le icone del sito.
+      icon: typeof data.icon === 'string' && data.icon.startsWith('/icons/') ? data.icon : '/icons/icon-192.png',
       badge: '/icons/badge-96.png',
       tag: data.tag,
       renotify: Boolean(data.tag),
