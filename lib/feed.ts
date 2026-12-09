@@ -4,11 +4,14 @@
 import { matchKey, parseMinute, formatMinute, type DettaglioLive, type GolLive, type StatoPartita } from './live.ts'
 
 export type Serie = 'A' | 'B' | 'C'
+// Le coppe europee seguite dai risultati automatici, oltre alle tre serie.
+export type Coppa = 'UCL' | 'UEL' | 'UECL'
+export type Competizione = Serie | Coppa
 
 // Una partita come la vede la fonte, già ridotta a quello che serve.
 export interface EventoFeed {
   id: string
-  serie: Serie
+  serie: Competizione            // la serie italiana, o la coppa europea
   home: string
   away: string
   data: string                  // "2026-11-21", nel fuso chiesto alla fonte (Roma)
@@ -23,6 +26,28 @@ export function serieDi(competizione?: string | null): Serie | null {
   return m ? (m[1].toUpperCase() as Serie) : null
 }
 
+// "Champions League", "Europa League", "Conference League" → la coppa; il resto come serieDi.
+export function competizioneDi(competizione?: string | null): Competizione | null {
+  const c = (competizione ?? '').toLowerCase()
+  if (/conference/.test(c)) return 'UECL'
+  if (/europa\s*league/.test(c)) return 'UEL'
+  if (/champions/.test(c)) return 'UCL'
+  return serieDi(competizione)
+}
+
+// Le squadre straniere come si dicono in italiano → come le scrive la fonte.
+// Serve solo alle coppe: senza, "Bayern Monaco" non troverebbe "Bayern Munich".
+const ESONIMI: [RegExp, string][] = [
+  [/\bbayern monaco\b/, 'bayern munich'], [/\bbarcellona\b/, 'barcelona'], [/\bsporting lisbona\b/, 'sporting cp'],
+  [/\bstella rossa\b/, 'crvena zvezda'], [/\bpsg\b/, 'paris saint germain'], [/\blipsia\b/, 'leipzig'],
+  [/\bsiviglia\b/, 'sevilla'], [/\bmarsiglia\b/, 'marseille'], [/\blione\b/, 'lyon'], [/\bnizza\b/, 'nice'],
+  [/\blilla\b/, 'lille'], [/\bfriburgo\b/, 'freiburg'], [/\bstoccarda\b/, 'stuttgart'], [/\bcolonia\b/, 'koln'],
+  [/\bfrancoforte\b/, 'frankfurt'], [/\bsalisburgo\b/, 'salzburg'], [/\bcopenaghen\b/, 'copenhagen'],
+  [/\bzagabria\b/, 'zagreb'], [/\bpraga\b/, 'prague'], [/\bolympiakos\b/, 'olympiacos'], [/\bbruges\b/, 'brugge'],
+  [/\bbodoe\b/, 'bodo'], [/\batene\b/, 'athens'], [/\bst\b/, 'saint'], [/\bbelgrado\b/, 'belgrade'], [/\bvarsavia\b/, 'warszawa'], [/\bbasilea\b/, 'basel'],
+  [/\bberna\b/, 'bern'], [/\banversa\b/, 'antwerp'], [/\bglasgow rangers\b/, 'rangers'], [/\bmanchester utd\b/, 'manchester united'],
+]
+
 // Sigle societarie e parole che la fonte aggiunge o toglie: "Como 1907", "Cesena FC",
 // "S.S. Arezzo", "Pescara Calcio", "Team Altamura", "AZ Picerno ASD".
 const RUMORE = new Set(['fc', 'ac', 'as', 'asd', 'ssd', 'ss', 'ssc', 'us', 'usd', 'uc', 'az', 'cfc', 'bc', 'calcio', 'team'])
@@ -33,8 +58,10 @@ export function paroleSquadra(nome: string): string[] {
   return nome
     .normalize('NFD').replace(/[̀-ͯ]/g, '')   // Südtirol → Sudtirol, Forlì → Forli
     .toLowerCase()
+    .replace(/ø/g, 'o').replace(/ß/g, 'ss').replace(/æ/g, 'ae')   // lettere che NFD non scompone
     .replace(/\b([a-z])\.(?=[a-z]\b)/g, '$1')            // L.R. → lr, S.S. → ss
     .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/.+/, t => ESONIMI.reduce((x, [da, a]) => x.replace(da, a), t))
     .split(' ')
     .filter(w => w && !RUMORE.has(w) && !/^(18|19|20)\d\d$/.test(w))
 }
@@ -52,11 +79,11 @@ export function stessaSquadra(a: string, b: string): boolean {
 
 const giorni = (a: string, b: string) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400000
 
-// La partita della schedina dentro l'elenco della fonte: stessa serie, stesse due
+// La partita della schedina dentro l'elenco della fonte: stessa serie (o coppa), stesse due
 // squadre nello stesso verso, stesso giorno (o quello accanto, per posticipi a cavallo
 // della mezzanotte). Se ne risultano due, non si sceglie: meglio nessuna che quella sbagliata.
 export function abbina(p: { home: string; away: string; date: string; competizione?: string | null }, eventi: EventoFeed[]): EventoFeed | null {
-  const serie = serieDi(p.competizione)
+  const serie = competizioneDi(p.competizione)
   if (!serie) return null
   const trovati = eventi.filter(e => e.serie === serie
     && stessaSquadra(p.home, e.home) && stessaSquadra(p.away, e.away)
@@ -74,16 +101,27 @@ export function statoDaFeed(eps: unknown): StatoPartita | null {
   return null
 }
 
-interface StageGrezzo { Cnm?: string; Scd?: string; Events?: EventoGrezzo[] }
+interface StageGrezzo { Cnm?: string; Ccd?: string; Scd?: string; Events?: EventoGrezzo[] }
+
+// Le coppe si riconoscono dal codice della competizione, uguale in ogni fase. Così restano
+// fuori la Youth League, la Champions asiatica e ogni altra "Champions League".
+const COPPE: Record<string, Coppa> = { 'champions-league': 'UCL', 'europa-league': 'UEL', 'conference-league': 'UECL' }
+function competizioneStage(s: StageGrezzo): Competizione | null {
+  const coppa = COPPE[s.Ccd ?? '']
+  if (coppa) return /qualif|women|youth/.test(s.Scd ?? '') ? null : coppa
+  const m = /^serie-([abc])(-|$)/.exec(s.Scd ?? '')
+  if (s.Cnm !== 'Italy' || !m || /women/.test(s.Scd ?? '')) return null
+  return m[1].toUpperCase() as Serie
+}
 interface EventoGrezzo { Eid?: string | number; Esd?: number | string; Eps?: string; Tr1?: string; Tr2?: string; T1?: { Nm?: string }[]; T2?: { Nm?: string }[] }
 
-// L'elenco delle partite di un giorno → solo Serie A, B e C maschili.
+// L'elenco delle partite di un giorno → Serie A, B e C maschili, più le tre coppe europee.
 export function eventiDaElenco(json: unknown): EventoFeed[] {
   const stages = ((json as { Stages?: StageGrezzo[] } | null)?.Stages ?? [])
   const out: EventoFeed[] = []
   for (const s of stages) {
-    const m = /^serie-([abc])(-|$)/.exec(s.Scd ?? '')
-    if (s.Cnm !== 'Italy' || !m || /women/.test(s.Scd ?? '')) continue
+    const comp = competizioneStage(s)
+    if (!comp) continue
     for (const e of s.Events ?? []) {
       const home = e.T1?.[0]?.Nm
       const away = e.T2?.[0]?.Nm
@@ -91,7 +129,7 @@ export function eventiDaElenco(json: unknown): EventoFeed[] {
       if (!e.Eid || !home || !away || esd.length < 8) continue
       const n = (v?: string) => (v !== undefined && /^\d+$/.test(v) ? Number(v) : null)
       out.push({
-        id: String(e.Eid), serie: m[1].toUpperCase() as Serie, home, away,
+        id: String(e.Eid), serie: comp, home, away,
         data: `${esd.slice(0, 4)}-${esd.slice(4, 6)}-${esd.slice(6, 8)}`,
         stato: statoDaFeed(e.Eps), golCasa: n(e.Tr1), golTrasferta: n(e.Tr2),
       })
