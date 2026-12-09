@@ -9,6 +9,7 @@ import { abbina, eventiDaElenco, golCoerenti, golDaIncidenti, golNuovi, unisciDe
 import { fineStimataIso } from './giornata'
 import { romeOffsetMinutes, romeToUtcIso } from './time'
 import { nomeBreve } from './teams'
+import { computeGoalStats } from './goalStats'
 import { messaggioFinale, messaggioGol, posizioni, type Notifica, type Preferenza } from './push'
 import type { MatchDetail, Pronostico, Risultato, Schedina } from './types'
 
@@ -176,8 +177,10 @@ async function sincronizzaSchedina(
       const righe = (cl ?? []) as { user_id: string; totale: number }[]
       const pos = posizioni(righe)
       const punti = new Map(righe.map(r => [r.user_id, r.totale]))
+      const st = computeGoalStats([{ dettagli } as Risultato])
+      const gol = st.totalGoals > 0 ? `${st.totalGoals} gol${st.hottest ? `, fascia più calda ${st.hottest.label}` : ''}` : undefined
       await spedisci(sb, dest => punti.has(dest.user_id)
-        ? messaggioFinale(s.id, nomeBreve(s.nome), punti.get(dest.user_id)!, pos.get(dest.user_id)!, righe.length)
+        ? messaggioFinale(s.id, nomeBreve(s.nome), punti.get(dest.user_id)!, pos.get(dest.user_id)!, righe.length, gol)
         : null, false)
     }
   }

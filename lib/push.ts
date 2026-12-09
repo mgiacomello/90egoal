@@ -78,11 +78,12 @@ export function posizioni(righe: RigaPunti[]): Map<string, number> {
   return out
 }
 
-export function messaggioFinale(schedinaId: number, nome: string, punti: number, pos: number, di: number): Notifica {
+// `gol` riassume la giornata in una riga ("27 gol, fascia più calda 76-90'"): se manca, resta l'invito ai dati.
+export function messaggioFinale(schedinaId: number, nome: string, punti: number, pos: number, di: number, gol?: string): Notifica {
   return {
     title: `🏁 ${nome}: è finita`,
-    body: `Hai fatto ${punti} ${punti === 1 ? 'punto' : 'punti'}, sei ${pos}° su ${di}. Guarda la classifica.`,
-    url: '/classifica',
+    body: `Hai fatto ${punti} ${punti === 1 ? 'punto' : 'punti'}, sei ${pos}° su ${di}. ${gol ? `${gol}. ` : ''}Guarda i dati della giornata.`,
+    url: `/dati?g=${schedinaId}`,
     tag: `finale-${schedinaId}`,
   }
 }

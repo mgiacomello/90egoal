@@ -10,6 +10,7 @@ import { conPosizioni, ultimoTurno, classificaGenerale, daMostrare, distacco, et
 import { serieDi, stessaSquadra, abbina, statoDaFeed, eventiDaElenco, golDaIncidenti, golCoerenti, golNuovi, unisciDettagli, type EventoFeed } from '../lib/feed.ts'
 import { linguaDa, txDi, localeDi, nomeSchedina, nomeTorneo, giornoBreve, ordinale } from '../lib/lingua.ts'
 import { golPreso, messaggioGol, posizioni, messaggioFinale, type GolPush } from '../lib/push.ts'
+import { computeGoalStats, computeTeamGoalStats, primaUltima, migliori, lunediDi } from '../lib/goalStats.ts'
 
 let passed = 0
 let failed = 0
@@ -238,6 +239,55 @@ check('posizioni con i pari merito', () => {
 check('fine giornata: singolare e plurale', () => {
   assert.match(messaggioFinale(9, 'Giornata del 17 ottobre', 1, 3, 40).body, /1 punto,/)
   assert.match(messaggioFinale(9, 'Giornata del 17 ottobre', 7, 3, 40).body, /7 punti, sei 3° su 40/)
+})
+
+/* --- pagina Dati --- */
+
+check('dati: fasce di 15 minuti, recupero diviso per tempo, gol per squadra', () => {
+  const r = [{ dettagli: [
+    { home: 'Inter', away: 'Milan', score: '2-1', minuti: ["9'", "45+2'", "88'"], gol: [{ min: "9'", team: 'Inter' }, { min: "45+2'", team: 'Milan' }, { min: "88'", team: 'Inter' }] },
+    { home: 'Roma', away: 'Lazio', score: '0-1', minuti: ["90+4'"], gol: [{ min: "90+4'", team: 'Lazio' }] },
+  ] }] as never
+  const s = computeGoalStats(r)
+  assert.equal(s.totalGoals, 4)
+  assert.equal(s.matches, 2)
+  assert.deepEqual(s.bands.map(b => b.count), [1, 0, 0, 0, 0, 1])
+  assert.deepEqual(s.bands.map(b => b.pct), [50, 0, 0, 0, 0, 50])
+  assert.equal(s.recupero1, 1)
+  assert.equal(s.recupero2, 1)
+  const t = computeTeamGoalStats(r)
+  assert.equal(t[0].team, 'Inter')
+  assert.deepEqual(t[0].bands, [1, 0, 0, 0, 0, 1])
+  assert.equal(t.find(x => x.team === 'Lazio')!.recupero, 1)
+})
+
+check('dati: prima e ultima squadra, contate su più giornate', () => {
+  const pu = primaUltima([
+    { first_goal_team: 'Inter', last_goal_team: 'Roma' },
+    { first_goal_team: 'Inter', last_goal_team: 'Inter' },
+    { first_goal_team: null, last_goal_team: null },
+  ])
+  assert.deepEqual(pu[0], { team: 'Inter', prima: 2, ultima: 1 })
+  assert.deepEqual(pu[1], { team: 'Roma', prima: 0, ultima: 1 })
+})
+
+check('dati: le migliori prestazioni tengono i pari merito del terzo', () => {
+  const r = (username: string, totale: number) => ({ username, totale })
+  assert.deepEqual(migliori([r('a', 5), r('b', 9), r('c', 7), r('d', 1)]).map(x => x.username), ['b', 'c', 'a'])
+  assert.deepEqual(migliori([r('a', 5), r('b', 9), r('c', 5), r('d', 5)]).map(x => x.username), ['b', 'a', 'c', 'd'])
+  assert.equal(migliori([r('a', 5)]).length, 1)
+})
+
+check('dati: la settimana va da lunedì a domenica, ora di Roma', () => {
+  assert.equal(lunediDi('2026-12-12T13:30:00Z'), '2026-12-07')   // sabato
+  assert.equal(lunediDi('2026-12-13T22:30:00Z'), '2026-12-07')   // domenica sera
+  assert.equal(lunediDi('2026-12-13T23:30:00Z'), '2026-12-14')   // a Roma è già lunedì
+})
+
+check('notifica di fine giornata: porta ai dati e riassume i gol', () => {
+  const n = messaggioFinale(9, 'Giornata del 12 dicembre', 7, 3, 40, "27 gol, fascia più calda 76-90'")
+  assert.equal(n.url, '/dati?g=9')
+  assert.match(n.body, /sei 3° su 40\. 27 gol, fascia più calda 76-90'\. Guarda i dati/)
 })
 
 /* --- più schedine insieme, giornate su più giorni --- */
