@@ -61,7 +61,7 @@ function bg() {
   return [20, 48, 31]   // inchiostro verde bottiglia, pieno
 }
 
-function draw(size, { rounded }) {
+function draw(size, { rounded, fondo = bg() }) {
   const SS = 4
   return png(size, (x, y) => {
     let r = 0, g = 0, b = 0, a = 0
@@ -69,7 +69,7 @@ function draw(size, { rounded }) {
       const u = ((x + (sx + 0.5) / SS) / size) * 100
       const v = ((y + (sy + 0.5) / SS) / size) * 100
       if (rounded && !inRounded(u, v, 22)) continue
-      const c = inGlyph(u, v) ? INK : bg(u, v)
+      const c = inGlyph(u, v) ? INK : fondo
       r += c[0]; g += c[1]; b += c[2]; a += 255
     }
     const n = SS * SS
@@ -82,6 +82,8 @@ writeFileSync(resolve(OUT, 'icon-192.png'), draw(192, { rounded: true }))
 writeFileSync(resolve(OUT, 'icon-512.png'), draw(512, { rounded: true }))
 writeFileSync(resolve(OUT, 'icon-maskable-512.png'), draw(512, { rounded: false }))
 writeFileSync(resolve(OUT, 'apple-touch-icon.png'), draw(180, { rounded: false }))
+// Notifica del gol azzeccato: la stessa tessera, ma arancio come il minuto preso.
+writeFileSync(resolve(OUT, 'gol-tuo-192.png'), draw(192, { rounded: true, fondo: [232, 100, 28] }))
 // Badge per la barra di stato di Android: solo sagoma, bianco su trasparente.
 writeFileSync(resolve(OUT, 'badge-96.png'), png(96, (x, y) => {
   const SS = 4

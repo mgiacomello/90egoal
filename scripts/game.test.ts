@@ -290,6 +290,12 @@ check('notifica di fine giornata: porta ai dati e riassume i gol', () => {
   assert.match(n.body, /sei 3° su 40\. 27 gol, fascia più calda 76-90'\. Guarda i dati/)
 })
 
+check('notifica gol: solo il gol azzeccato ha l\'icona arancio', () => {
+  const g = { schedinaId: 1, home: 'Inter', away: 'Milan', score: '1-0', min: "23'", base: 23, extra: 0, team: 'Inter' }
+  assert.equal(messaggioGol(g, { minuti: [23], recupero: null }, 'tutti')!.icon, '/icons/gol-tuo-192.png')
+  assert.equal(messaggioGol(g, { minuti: [24], recupero: null }, 'tutti')!.icon, undefined)
+})
+
 /* --- più schedine insieme, giornate su più giorni --- */
 
 const SERIE_A = { id: 1, deadline: '2026-11-21T14:00:00.000Z', partite: [
